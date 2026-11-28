@@ -64,6 +64,7 @@ npm run dev
 | 家具配置 | `furniture` | 家具方案 | 家具类型、摆放位置、数量需求 |
 | 导视系统 | `signage` | 导视牌 | 指示内容、安装点位、尺寸规格 |
 | 验收清单 | `checklist` | 验收项 | 验收条目、验收标准、负责班组 |
+| 现场签收 | `site_signoff` | 签收单/逐项回执/通道交接 | 接收号、回执编号、材料编号、文件指纹、凭据类型 |
 | 变更指令 | `change_order` | 变更单 | 变更内容、影响展位、施工班组 |
 | 布展排期 | `schedule` | 排期计划 | 活动名称、布展起始、撤展截止 |
 | 交场确认 | `handover` | 交场单 | 交出班组、接收人员、遗留事项 |
@@ -76,6 +77,27 @@ npm run dev
   `frontend/src/domain/<模块>.ts`，用于承载真实业务差异并维持36题位容量。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+
+## 现场签收（`/site-signoff`）
+
+验收清单保持逐条线上签收，现场签收清单走独立引擎
+`backend/app/services/site_signoff.py` 与 `app/routers/site_signoff_routes.py`，
+不进入通用 CRUD 资源路由。规则：
+
+- **导入/导出**：`POST /api/site-signoff/import` 导入 CSV（列：展位编号、点位、
+  验收项、凭据类型），验收项必须属于该展位的验收清单；`GET /api/site-signoff/{id}/export`
+  导出含凭据编号、材料编号、回执编号的逐项回执。
+- **文件接收/重传**：首次 `receive` 生成接收号、回执编号、材料编号；`retransmit`
+  重传原文件时三者保持不变、仅累加重传次数，指纹不一致拒绝。
+- **逐项签收**：`POST /api/site-signoff/items/{id}/sign` 只允许逐条，采纳当时已确认的
+  消防/配电巡检凭据（`safety.凭据类型`）形成回执快照，无批量入口。
+- **整份回传**：所有签收行已签收且无待复验才能 `return-complete`。
+- **通道交接**：`POST /api/site-signoff/{id}/channel-handover` 凭消防结果独立办理，
+  不依赖整份回传；同一接收号+点位重复办理幂等。
+- **交场核销**：`writeoff` 只能核销清单所列展位/点位，范围外拒绝；回传未就绪时
+  `precheck` 返回 `waiting_return=true`；核销必须关联当时的消防或供电凭据。
+- **补报隐患**：回传处理中 `POST /api/site-signoff/hazard` 补报的新隐患会把对应签收行
+  打回待复验，未补验前整份回传与交场核销均被拒绝，`reinspect` 补验通过后恢复。
 
 领域：应用开发
 子方向：web前端/全栈开发

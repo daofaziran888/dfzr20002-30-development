@@ -270,8 +270,8 @@ class TestFullDataFlowChain(unittest.TestCase):
         # 验收清单：4条
         self.assertEqual(len(snapshot["checklists"]), 4)
 
-        # 安全巡检：1条
-        self.assertEqual(len(snapshot["safeties"]), 1)
+        # 安全巡检：3条（1条结构巡检 + 现场签收采纳的消防/配电专项凭据各1条）
+        self.assertEqual(len(snapshot["safeties"]), 3)
         self.assertEqual(snapshot["safeties"][0]["检查点位"], "BOOT-A01")
 
         # 交场单：1单
